@@ -1,4 +1,7 @@
+import hashlib
 import os
+import tempfile
+import zipfile
 from pathlib import Path
 
 import streamlit as st
@@ -26,14 +29,38 @@ st.markdown("""
 
 
 @st.cache_resource(show_spinner="Tefsir kaynakları yükleniyor…")
-def load_sources():
-    return {s.id: s for s in discover(DATA_DIR)}
+def load_sources(folder: str):
+    return {s.id: s for s in discover(Path(folder))}
 
 
-sources = load_sources()
+@st.cache_resource(show_spinner="Veri açılıyor…")
+def extract_zip(data: bytes) -> str:
+    """Yüklenen zip'i geçici bir klasöre açar. Aynı dosya tekrar yüklenirse yeniden açmaz."""
+    target = Path(tempfile.gettempdir()) / ("tefsir_" + hashlib.sha1(data).hexdigest()[:12])
+    if not target.exists():
+        target.mkdir(parents=True)
+        with zipfile.ZipFile(__import__("io").BytesIO(data)) as z:
+            for member in z.infolist():
+                name = Path(member.filename)
+                if name.is_absolute() or ".." in name.parts:
+                    continue
+                z.extract(member, target)
+    return str(target)
+
+
+sources = load_sources(str(DATA_DIR)) if DATA_DIR.exists() else {}
 if not sources:
-    st.error(f"Tefsir kaynağı bulunamadı: {DATA_DIR}. Her kaynağın bir manifest.json dosyası olmalı.")
-    st.stop()
+    st.title("Tefsir")
+    st.info("Tefsir verisi bulunamadı. Verinin olduğu zip dosyasını (razi klasörü içeren) aşağıya yükleyin. "
+            "Veri yalnızca bu oturumda kullanılır, sunucuda saklanmaz.")
+    up = st.file_uploader("Tefsir verisi (.zip)", type=["zip"])
+    if up is None:
+        st.stop()
+    folder = extract_zip(up.getvalue())
+    sources = load_sources(folder)
+    if not sources:
+        st.error("Zip içinde tefsir kaynağı bulunamadı. İçinde manifest.json bulunan bir klasör olmalı.")
+        st.stop()
 
 with st.sidebar:
     st.header("📖 Tefsir")
