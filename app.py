@@ -44,6 +44,15 @@ with st.sidebar:
 
 st.title(src.name)
 
+missing = [n for n in range(1, 115) if not src.surah_starts(n)]
+with st.sidebar:
+    with st.expander("Kapsam"):
+        st.caption(f"{114 - len(missing)} / 114 sure için bölüm başlangıcı var.")
+        if missing:
+            st.caption("Başlangıcı olmayan sureler: " + ", ".join(map(str, missing)))
+        st.caption("Bölüm başlangıçları kitabın sayfa başlıklarından alınmıştır. Bir ayet, "
+                   "bölümün başladığı ayetten sonra gelen ilk başlığa kadar olan metinde yer alır.")
+
 tab_ayet, tab_sure, tab_ara, tab_ai = st.tabs(["Ayet", "Sure", "Kelime ara", "Yorum (AI)"])
 if "last" not in st.session_state:
     st.session_state.last = None
@@ -51,7 +60,7 @@ if "last" not in st.session_state:
 
 def show_passage(p):
     if p is None:
-        st.warning("Bu sure ve ayet için bölüm bulunamadı.")
+        st.warning("Bu sure ve ayet için bölüm bulunamadı. Kelime aramasını deneyebilirsiniz.")
         return
     st.session_state.last = p
     head = f"{p.sure}. {p.sure_name} Suresi · {p.ayet}. ayet"
@@ -87,6 +96,8 @@ with tab_sure:
         if starts:
             pick = st.select_slider("Bölüm", options=starts, value=starts[0])
             show_passage(src.get(s_no, pick))
+        else:
+            st.info("Bu sure için kaynakta bölüm başlangıcı bulunamadı. Kelime aramasıyla ilgili yeri bulabilirsiniz.")
 
 with tab_ara:
     q = st.text_input("Kelime veya ifade", placeholder="örn. rahmet, nübüvvet, ilim")
